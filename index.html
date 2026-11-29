@@ -107,7 +107,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
   <div class="lg-box">
     <div class="lg-ic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="1.5"/><path d="M6 10v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8M9 14h6"/></svg></div>
     <h1 id="lgNombre">Punto de venta</h1>
-    <p class="hint">Entra con tu usuario de administrador</p>
+    <p class="hint">Entra con tu usuario (administrador o empleado)</p>
     <form id="lgForm" autocomplete="on">
       <div class="field"><label for="lgU">Usuario</label><input id="lgU" autocomplete="username" autocapitalize="none" required></div>
       <div class="field"><label for="lgC">Contraseña</label><input id="lgC" type="password" autocomplete="current-password" required></div>
@@ -163,7 +163,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
 <!-- ===== ventanas ===== -->
 <div class="ov" id="ovPed"><div class="modal"><button class="xb" data-close aria-label="Cerrar">✕</button><h3>📥 Pedidos de la página</h3>
   <p class="hint">Pedidos que aún no se facturan. Pásalos al punto de venta para cobrarlos e imprimir su factura (quedan como <b>Entregado</b>; el stock no se descuenta dos veces).</p><div id="pedBody"></div></div></div>
-<div class="ov" id="ovVen"><div class="modal"><button class="xb" data-close aria-label="Cerrar">✕</button><h3>🧾 Facturas guardadas</h3>
+<div class="ov" id="ovVen"><div class="modal"><button class="xb" data-close aria-label="Cerrar">✕</button><h3 id="venT">🧾 Facturas guardadas</h3>
   <p class="hint">Se guardan en la hoja <b>Ventas POS</b> de tu Google Sheets. Puedes reimprimirlas o anularlas (el stock vuelve).</p><div id="venBody"></div></div></div>
 <div class="ov" id="ovFac" style="z-index:150"><div class="modal"><button class="xb" data-close aria-label="Cerrar">✕</button><h3>✅ Factura <span id="facNum"></span></h3>
   <div class="bar"><button class="chip" id="tipoT" type="button">Ticket (80 mm)</button><button class="chip" id="tipoA" type="button">Factura normal (carta / A4)</button></div>
@@ -215,7 +215,7 @@ function mostrar(que){ $('login').classList.toggle('hide',que!=='login'); $('app
 function salirLocal(){ ST.token=''; try{ localStorage.removeItem('pos_token'); }catch(e){} ST.cart=[]; ST.pedido=null; mostrar('login'); }
 $('lgForm').addEventListener('submit',async e=>{
   e.preventDefault(); $('lgErr').textContent=''; const b=$('lgGo'); b.disabled=true; b.textContent='Entrando…';
-  try{ const r=await api('iniciarSesion',$('lgU').value,$('lgC').value);
+  try{ const r=await api('iniciarSesionPOS',$('lgU').value,$('lgC').value);
     if(r&&r.requiere2fa){ ST.temp=r.temp; $('lgForm').classList.add('hide'); $('tfForm').classList.remove('hide'); $('tfInfo').textContent='Te enviamos un código por '+(r.canal||'mensaje')+(r.destino?' a '+r.destino:'')+'. Escríbelo aquí.'; $('tfC').value=''; $('tfC').focus(); }
     else await entrar(r);
   }catch(err){ $('lgErr').textContent=err.message; }
@@ -233,7 +233,7 @@ async function entrar(r){
   $('lgC').value=''; $('tfForm').classList.add('hide'); $('lgForm').classList.remove('hide');
   await cargar();
 }
-$('btnOut').addEventListener('click',async()=>{ try{ await api('cerrarSesion',ST.token); }catch(e){} salirLocal(); });
+$('btnOut').addEventListener('click',async()=>{ try{ await api('cerrarSesionPOS',ST.token); }catch(e){} salirLocal(); });
 
 /* ---------- datos ---------- */
 const PM={};
@@ -243,7 +243,10 @@ async function cargar(silencioso){
   Object.keys(PM).forEach(k=>delete PM[k]); d.productos.forEach(p=>{ PM[p.id]=p; });
   // si el stock bajó mientras había cosas en el carrito, se ajusta
   ST.cart=ST.cart.filter(l=>PM[l.id]&&PM[l.id].stock>0); ST.cart.forEach(l=>{ if(l.q>PM[l.id].stock) l.q=PM[l.id].stock; });
-  $('brNombre').textContent=d.local.nombre||'Punto de venta'; $('brUser').textContent=d.usuario||''; document.title='Punto de venta · '+(d.local.nombre||'');
+  $('brNombre').textContent=d.local.nombre||'Punto de venta'; $('brUser').textContent=(d.usuario||'')+(d.empleado?' · Empleado':'');
+  ST.perm=d.permisos||{descuento:true,anular:true}; ST.emp=!!d.empleado;
+  $('desc').closest('.field').classList.toggle('hide',!ST.perm.descuento); if(!ST.perm.descuento) $('desc').value='';
+  $('venT').textContent=ST.emp?'🧾 Mis facturas':'🧾 Facturas guardadas'; document.title='Punto de venta · '+(d.local.nombre||'');
   const sel=$('selTienda'); sel.classList.toggle('hide',!(d.general&&d.tiendas.length>1));
   sel.innerHTML=d.tiendas.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===d.tienda?' selected':'')+'>'+esc(t.nombre)+'</option>').join('');
   mostrar('app'); render(); pedidosN();
@@ -354,7 +357,7 @@ $('btnVen').addEventListener('click',async()=>{
   openOv('ovVen'); $('venBody').innerHTML='<div class="empty">Cargando…</div>';
   try{ const r=await api('getVentasPOS',ST.token,ST.tienda); ST.ven=r.ventas||[];
     $('venBody').innerHTML='<div class="sumbox"><div><small>Vendido hoy</small><b>'+money(r.hoy)+'</b><small>'+r.nHoy+' factura'+(r.nHoy===1?'':'s')+'</small></div></div>'+
-    (ST.ven.length?ST.ven.map(v=>'<div class="row"><div><b>'+esc(v.numero)+' · '+esc(v.cliente||'Mostrador')+'</b><small>'+new Date(v.fecha).toLocaleString('es')+' · '+esc(v.metodo)+(v.pedido?' · pedido '+esc(v.pedido):'')+(v.cajero?' · '+esc(v.cajero):'')+'</small></div><div><b'+(v.estado==='Anulada'?' style="text-decoration:line-through;opacity:.6"':'')+'>'+money(v.total)+'</b>'+(v.estado==='Anulada'?'<small>ANULADA</small>':'')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" data-re="'+esc(v.numero)+'">🖨 Ver / imprimir</button>'+(v.estado!=='Anulada'?'<button class="btn btn-danger" type="button" data-anu="'+esc(v.numero)+'">Anular</button>':'')+'</div></div>').join(''):'<div class="empty">Todavía no hay facturas.</div>');
+    (ST.ven.length?ST.ven.map(v=>'<div class="row"><div><b>'+esc(v.numero)+' · '+esc(v.cliente||'Mostrador')+'</b><small>'+new Date(v.fecha).toLocaleString('es')+' · '+esc(v.metodo)+(v.pedido?' · pedido '+esc(v.pedido):'')+(v.cajero?' · '+esc(v.cajero):'')+'</small></div><div><b'+(v.estado==='Anulada'?' style="text-decoration:line-through;opacity:.6"':'')+'>'+money(v.total)+'</b>'+(v.estado==='Anulada'?'<small>ANULADA</small>':'')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" data-re="'+esc(v.numero)+'">🖨 Ver / imprimir</button>'+(v.estado!=='Anulada'&&ST.perm&&ST.perm.anular?'<button class="btn btn-danger" type="button" data-anu="'+esc(v.numero)+'">Anular</button>':'')+'</div></div>').join(''):'<div class="empty">Todavía no hay facturas.</div>');
   }catch(err){ $('venBody').innerHTML='<div class="empty">'+esc(err.message)+'</div>'; }
 });
 $('venBody').addEventListener('click',async e=>{
@@ -409,7 +412,7 @@ $('facNueva').addEventListener('click',()=>{ closeOv('ovFac'); try{ $('q').focus
 
 /* ---------- arranque ---------- */
 (async function(){
-  if(ST.token){ try{ await api('verificarSesion',ST.token); await cargar(); return; }catch(e){ salirLocal(); if(!/sesión terminó/i.test(e.message)) $('lgErr').textContent=e.message; return; } }
+  if(ST.token){ try{ await api('verificarSesionPOS',ST.token); await cargar(); return; }catch(e){ salirLocal(); if(!/sesión terminó/i.test(e.message)) $('lgErr').textContent=e.message; return; } }
   mostrar('login');
 })();
 })();

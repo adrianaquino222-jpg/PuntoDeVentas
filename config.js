@@ -4,7 +4,7 @@
  * ============================================================ */
 window.POS_CONFIG = {
   // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
-  API_URL: 'https://script.google.com/macros/s/AKfycbx2FgjvsEYVW9w_ieUoRgMcVcf5mQF5L3sVQmTUzDYgDwN-tH-0o3SXgJy5WFRXrcs5IQ/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzYGV5DkzmEywc0actIi98WC_lV_ODjZywpsF0fHPAFzJdrdd2YCodWQkmv0M84yK76zg/exec',
 
   // Opcional: nombre que se muestra en la pantalla de inicio de sesión
   NOMBRE: 'Punto de venta',

@@ -3,10 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0f">
+<meta name="theme-color" content="#e11d48">
 <meta name="robots" content="noindex,nofollow">
 <title>Punto de venta</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e11d48'/%3E%3Cpath d='M28 38h44v8H28zM32 46h36v26H32z' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="pos-icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="pos-favicon-32.png">
+<link rel="apple-touch-icon" href="pos-apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Punto de venta">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="config.js"></script>
 <style>
 :root{--bg:#0b0b0f;--bg2:#121218;--card:#17171f;--card2:#1e1e28;--line:#2a2a37;--text:#f2f2f6;--muted:#9a9aab;--accent:#e11d48;--bad:#f87171;--ok:#22c55e;--radius:16px}
@@ -32,8 +39,8 @@ button,input,select{font:inherit;color:inherit}
 /* ---- inicio de sesión ---- */
 #login{min-height:100vh;display:grid;place-items:center;padding:20px}
 .lg-box{width:100%;max-width:380px;background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-.lg-ic{width:58px;height:58px;border-radius:16px;background:var(--accent);display:grid;place-items:center;margin:0 auto 12px}
-.lg-ic svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lg-ic{width:84px;height:84px;margin:0 auto 12px;filter:drop-shadow(0 8px 18px rgba(225,29,72,.35))}
+.lg-ic img{display:block;width:100%;height:100%}
 .lg-box h1{margin:0 0 4px;text-align:center;font-size:1.3rem}.lg-box p{text-align:center;margin:0 0 18px}
 .lg-box form{display:grid;gap:12px}
 .err{color:var(--bad);font-size:.85rem;text-align:center;min-height:1.2em}
@@ -41,8 +48,8 @@ button,input,select{font:inherit;color:inherit}
 /* ---- barra superior ---- */
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.05rem;margin-right:auto;min-width:0}
-.brand i{width:34px;height:34px;border-radius:10px;background:var(--accent);display:grid;place-items:center;flex:none}
-.brand i svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand i{width:36px;height:36px;flex:none;display:block}
+.brand i img{display:block;width:100%;height:100%}
 .brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand small{display:block;font-weight:500;color:var(--muted);font-size:.72rem}
 header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
@@ -105,7 +112,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
 <!-- ===== inicio de sesión ===== -->
 <section id="login" class="hide">
   <div class="lg-box">
-    <div class="lg-ic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="1.5"/><path d="M6 10v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8M9 14h6"/></svg></div>
+    <div class="lg-ic"><img src="pos-icon.svg" alt="Punto de venta" width="84" height="84"></div>
     <h1 id="lgNombre">Punto de venta</h1>
     <p class="hint">Entra con tu usuario (administrador o empleado)</p>
     <form id="lgForm" autocomplete="on">
@@ -127,7 +134,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
 <!-- ===== punto de venta ===== -->
 <section id="app" class="hide">
   <header>
-    <div class="brand"><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="1.5"/><path d="M6 10v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8M9 14h6"/></svg></i><span><span id="brNombre"></span><small id="brUser"></small></span></div>
+    <div class="brand"><i><img src="pos-icon.svg" alt="" width="36" height="36"></i><span><span id="brNombre"></span><small id="brUser"></small></span></div>
     <select id="selTienda" class="hide" aria-label="Tienda"></select>
     <button class="btn" id="btnPed" type="button">📥 Pedidos de la página <span class="nbadge hide" id="nPed"></span></button>
     <button class="btn" id="btnVen" type="button">🧾 Facturas</button>
@@ -156,6 +163,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
       <div class="sum"><div><span>Subtotal</span><b id="sub">—</b></div><div class="total"><span>TOTAL</span><b id="tot">—</b></div><div><span>Cambio</span><b id="cam">—</b></div></div>
       <button class="btn btn-primary" id="btnCobrar" type="button" style="width:100%;padding:14px;font-size:1.02rem" disabled>Cobrar y facturar</button>
       <button class="btn" id="btnVaciar" type="button" style="width:100%;margin-top:8px">Vaciar venta</button>
+      <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer"><input type="checkbox" id="autoDl"> Descargar la factura automáticamente al cobrar</label>
     </aside>
   </div>
 </section>
@@ -168,7 +176,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
 <div class="ov" id="ovFac" style="z-index:150"><div class="modal"><button class="xb" data-close aria-label="Cerrar">✕</button><h3>✅ Factura <span id="facNum"></span></h3>
   <div class="bar"><button class="chip" id="tipoT" type="button">Ticket (80 mm)</button><button class="chip" id="tipoA" type="button">Factura normal (carta / A4)</button></div>
   <div id="facPrev"></div>
-  <div class="bar" style="margin-top:12px"><button class="btn btn-primary" id="facPrint" type="button">🖨 Imprimir</button><button class="btn" id="facNueva" type="button">Nueva venta</button></div></div></div>
+  <div class="bar" style="margin-top:12px"><button class="btn btn-primary" id="facPrint" type="button">🖨 Imprimir</button><button class="btn" id="dlPng" type="button">⬇ Imagen (PNG)</button><button class="btn" id="dlPdf" type="button">⬇ PDF</button><button class="btn hide" id="dlShare" type="button">↗ Compartir</button><button class="btn" id="facNueva" type="button">Nueva venta</button></div></div></div>
 <div class="ov" id="ovCf" style="z-index:200"><div class="modal cf"><h3 id="cfT" style="margin:0 0 8px"></h3><p id="cfM"></p><div class="acts"><button class="btn" id="cfNo" type="button">Cancelar</button><button class="btn btn-primary" id="cfOk" type="button">Aceptar</button></div></div></div>
 <div id="toast" role="status"></div>
 
@@ -338,7 +346,7 @@ $('btnCobrar').addEventListener('click',async()=>{
     const r=await api('registrarVentaPOS',ST.token,{tienda:ST.tienda,items:ST.cart.map(l=>({id:l.id,q:l.q})),cliente:$('cli').value,telefono:$('tel').value,documento:$('doc').value,metodo:met,descuento:num($('desc').value),recibido:rec,pedido:ST.pedido?ST.pedido.numero:''});
     const f=r.factura;
     if(!ST.pedido) f.items.forEach(i=>{ if(PM[i.id]) PM[i.id].stock=Math.max(0,PM[i.id].stock-i.q); });
-    toast('Venta '+f.numero+' registrada ✔'); limpiar(); pedidosN(); verFactura(f);
+    toast('Venta '+f.numero+' registrada ✔'); limpiar(); pedidosN(); verFactura(f); if(dlAuto()) dlFactura(f,ST.tipo,'png');
   }catch(err){ toast(err.message,true); }
   b.textContent=txt; renderCart();
 });
@@ -408,6 +416,112 @@ $('facPrint').addEventListener('click',()=>{
   document.body.appendChild(fr); const d=fr.contentWindow.document; d.open(); d.write(html); d.close();
   setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ const w=window.open('','_blank'); if(w){ w.document.write(html); w.document.close(); setTimeout(()=>{ try{ w.print(); }catch(x){} },300); } else toast('Tu navegador bloqueó la impresión: permite ventanas emergentes',true); } },350);
 });
+/* ---------- descargar la factura (imagen PNG o PDF), como en el catálogo ---------- */
+function dlColor(){ const c=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); return /^#[0-9a-f]{6}$/i.test(c)?c:'#e11d48'; }
+function dlWrap(ctx,text,maxW){
+  const words=String(text==null?'':text).split(' '), lines=[]; let cur='';
+  words.forEach(w=>{ const t=cur?cur+' '+w:w; if(ctx.measureText(t).width>maxW&&cur){ lines.push(cur); cur=w; } else cur=t; });
+  if(cur) lines.push(cur); return lines;
+}
+/* dibuja la factura en un canvas: tipo 'a' = factura normal (como la del catálogo), 't' = ticket angosto */
+function dlCanvas(f,tipo){
+  const L=f.local||{}, mon=L.moneda||'', fm=n=>mon+' '+Number(n||0).toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const acc=dlColor(), anul=f.estado==='Anulada', d=new Date(f.fecha);
+  const fecha=d.toLocaleDateString('es'), hora=d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const A=tipo!=='t', W=A?900:576, pad=A?48:28, F=A?'Arial,Helvetica,sans-serif':'"Courier New",monospace';
+  const cv=document.createElement('canvas'), ctx=cv.getContext('2d');
+  const pie=L.pie||'¡Gracias por su compra!';
+  function pass(draw){
+    let y=0;
+    const T=(t,x,yy,font,col,al)=>{ if(!draw) return; ctx.font=font; ctx.fillStyle=col; ctx.textAlign=al||'left'; ctx.fillText(t,x,yy); };
+    const R=(x,yy,w,h,col)=>{ if(draw){ ctx.fillStyle=col; ctx.fillRect(x,yy,w,h); } };
+    const wrap=(t,font,maxW)=>{ ctx.font=font; return dlWrap(ctx,t,maxW); };
+    if(A){
+      T(L.nombre||'',pad,78,'800 34px '+F,'#111'); T('FACTURA · PUNTO DE VENTA',pad,110,'600 18px '+F,'#555');
+      let yy=134; [L.direccion,L.telefono?'Tel: '+L.telefono:'',L.rnc?'RNC/NIT: '+L.rnc:''].filter(Boolean).forEach(l=>{ wrap(l,'500 15px '+F,W-pad*2-260).forEach(w=>{ T(w,pad,yy,'500 15px '+F,'#555'); yy+=20; }); });
+      T(f.numero,W-pad,70,'800 30px '+F,acc,'right'); T(fecha+' '+hora,W-pad,100,'500 16px '+F,'#555','right'); if(anul) T('ANULADA',W-pad,134,'800 22px '+F,'#b91c1c','right');
+      y=Math.max(yy,150)+22;
+      [['Cliente',f.cliente||'Mostrador'],['Teléfono',f.telefono],['Documento',f.documento],['Pedido web',f.pedido],['Forma de pago',f.metodo],['Atendió',f.cajero]].filter(r=>r[1]).forEach(r=>{
+        T(r[0]+':',pad,y,'700 18px '+F,'#111'); wrap(r[1],'500 18px '+F,W-pad*2-190).forEach(l=>{ T(l,pad+190,y,'500 18px '+F,'#222'); y+=26; }); });
+      y+=10; R(pad,y,W-pad*2,40,acc);
+      T('Producto',pad+12,y+27,'700 16px '+F,'#fff'); T('Cant.',W-pad-300,y+27,'700 16px '+F,'#fff','right'); T('P. unit.',W-pad-170,y+27,'700 16px '+F,'#fff','right'); T('Subtotal',W-pad-12,y+27,'700 16px '+F,'#fff','right'); y+=40;
+      f.items.forEach((it,i)=>{
+        const ls=wrap(it.nombre,'600 17px '+F,W-pad*2-400), sub=[it.codigo?'Cód. '+it.codigo:(it.sku?'SKU '+it.sku:''),it.color].filter(Boolean).join(' · ');
+        const h=Math.max(46,ls.length*24+(sub?20:0)+16);
+        if(i%2===1) R(pad,y,W-pad*2,h,'#f7f7f8');
+        ls.forEach((l,k)=>T(l,pad+12,y+28+k*24,'600 17px '+F,'#111')); if(sub) T(sub,pad+12,y+28+ls.length*24-4,'400 13px '+F,'#777');
+        T(String(it.q),W-pad-300,y+28,'500 17px '+F,'#111','right'); T(fm(it.p),W-pad-170,y+28,'500 17px '+F,'#111','right'); T(fm(it.sub),W-pad-12,y+28,'700 17px '+F,'#111','right'); y+=h; });
+      R(pad,y+2,W-pad*2,2,'#ddd'); y+=26;
+      T('Subtotal',W-pad-200,y,'500 17px '+F,'#444','right'); T(fm(f.subtotal),W-pad-12,y,'500 17px '+F,'#444','right'); y+=26;
+      if(f.descuento>0){ T('Descuento',W-pad-200,y,'500 16px '+F,'#15803d','right'); T('-'+fm(f.descuento),W-pad-12,y,'600 16px '+F,'#15803d','right'); y+=26; }
+      y+=14; R(W-pad-340,y-34,340,56,acc); T('TOTAL',W-pad-324,y+2,'700 20px '+F,'#fff'); T(fm(f.total),W-pad-12,y+4,'800 28px '+F,'#fff','right'); y+=56;
+      if(f.metodo==='Efectivo'&&f.recibido>f.total){ T('Recibido',W-pad-200,y,'500 17px '+F,'#444','right'); T(fm(f.recibido),W-pad-12,y,'500 17px '+F,'#444','right'); y+=26; T('Cambio',W-pad-200,y,'700 17px '+F,'#111','right'); T(fm(f.cambio),W-pad-12,y,'700 17px '+F,'#111','right'); y+=26; }
+      y+=22; T(pie,W/2,y,'600 17px '+F,'#555','center'); y+=24;
+      T('Comprobante de venta (no es factura fiscal).',W/2,y,'400 12px '+F,'#999','center'); y+=30;
+    } else {
+      const cx=W/2, mw=W-pad*2, dash=()=>{ if(draw){ ctx.save(); ctx.setLineDash([7,5]); ctx.strokeStyle='#000'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke(); ctx.restore(); } y+=24; };
+      const row=(a,b,font,col)=>{ T(a,pad,y,font||'500 20px '+F,col||'#000'); T(b,W-pad,y,font||'500 20px '+F,col||'#000','right'); y+=26; };
+      y=44; wrap(String(L.nombre||'').toUpperCase(),'700 30px '+F,mw).forEach(l=>{ T(l,cx,y,'700 30px '+F,'#000','center'); y+=34; });
+      [L.direccion,L.telefono?'Tel: '+L.telefono:'',L.rnc?'RNC/NIT: '+L.rnc:''].filter(Boolean).forEach(l=>wrap(l,'500 19px '+F,mw).forEach(w=>{ T(w,cx,y,'500 19px '+F,'#000','center'); y+=24; }));
+      y+=8; dash();
+      T('FACTURA '+f.numero,cx,y,'700 24px '+F,'#000','center'); y+=30; if(anul){ T('*** ANULADA ***',cx,y,'700 22px '+F,'#000','center'); y+=28; }
+      row('Fecha: '+fecha,'Hora: '+hora);
+      [['Atendió',f.cajero],['Cliente',f.cliente||'Mostrador'],['Tel. cliente',f.telefono],['Documento',f.documento],['Pedido web',f.pedido]].filter(r=>r[1]).forEach(r=>wrap(r[0]+': '+r[1],'500 20px '+F,mw).forEach(l=>{ T(l,pad,y,'500 20px '+F,'#000'); y+=26; }));
+      y+=4; dash();
+      f.items.forEach(it=>{ wrap(it.nombre+(it.codigo?' ['+it.codigo+']':''),'600 20px '+F,mw).forEach(l=>{ T(l,pad,y,'600 20px '+F,'#000'); y+=25; }); row('   '+it.q+' x '+fm(it.p),fm(it.sub)); });
+      dash();
+      row('Subtotal',fm(f.subtotal)); if(f.descuento>0) row('Descuento','-'+fm(f.descuento));
+      y+=4; row('TOTAL',fm(f.total),'700 28px '+F); y+=4; row('Pago: '+f.metodo,'');
+      if(f.metodo==='Efectivo'&&f.recibido>f.total){ row('Recibido',fm(f.recibido)); row('Cambio',fm(f.cambio)); }
+      dash();
+      T(f.items.reduce((a,i)=>a+i.q,0)+' artículo(s)',cx,y,'500 19px '+F,'#000','center'); y+=28;
+      wrap(pie,'500 19px '+F,mw).forEach(l=>{ T(l,cx,y,'500 19px '+F,'#000','center'); y+=24; });
+      y+=6; T('Comprobante de venta (no es factura fiscal)',cx,y,'400 14px '+F,'#555','center'); y+=34;
+    }
+    return y;
+  }
+  cv.width=W; cv.height=10; const H=pass(false); cv.width=W; cv.height=H;
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); if(A){ ctx.fillStyle=acc; ctx.fillRect(0,0,W,14); }
+  pass(true); return cv;
+}
+/* PDF mínimo con la factura como imagen (sin librerías) */
+function dlPdf(cv,tipo){
+  const jb=atob(cv.toDataURL('image/jpeg',.93).split(',')[1]), img=new Uint8Array(jb.length); for(let i=0;i<jb.length;i++) img[i]=jb.charCodeAt(i);
+  const pw=tipo==='t'?226.8:595.3, ph=Math.round(pw*cv.height/cv.width*100)/100, enc=new TextEncoder(), parts=[], off=[]; let len=0;
+  const push=b=>{ if(typeof b==='string') b=enc.encode(b); parts.push(b); len+=b.length; };
+  const obj=(n,body)=>{ off[n]=len; push(n+' 0 obj\n'); push(body); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>'); obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  off[4]=len; push('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+cv.width+' /Height '+cv.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>\nstream\n'); push(img); push('\nendstream\nendobj\n');
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q'; obj(5,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+  const xr=len; let x='xref\n0 6\n0000000000 65535 f \n'; for(let i=1;i<=5;i++) x+=('0000000000'+off[i]).slice(-10)+' 00000 n \n';
+  push(x+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+  const out=new Uint8Array(len); let p=0; parts.forEach(b=>{ out.set(b,p); p+=b.length; }); return out;
+}
+function dlGuardar(blob,nombre){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+const dlPng=cv=>new Promise(r=>cv.toBlob(r,'image/png'));
+async function dlFactura(f,tipo,fmt){
+  try{
+    const cv=dlCanvas(f,tipo), base='Factura-'+f.numero+(tipo==='t'?'-ticket':'');
+    if(fmt==='pdf') dlGuardar(new Blob([dlPdf(cv,tipo)],{type:'application/pdf'}),base+'.pdf'); else dlGuardar(await dlPng(cv),base+'.png');
+    toast('Factura '+f.numero+' descargada ✔');
+  }catch(e){ toast('No se pudo descargar la factura',true); }
+}
+async function dlCompartir(f,tipo){
+  try{
+    const file=new File([await dlPng(dlCanvas(f,tipo))],'Factura-'+f.numero+'.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})) await navigator.share({files:[file],title:'Factura '+f.numero});
+    else toast('Tu dispositivo no permite compartir: usa Descargar',true);
+  }catch(e){ if(e&&e.name!=='AbortError') toast('No se pudo compartir. Usa Descargar',true); }
+}
+const dlAuto=()=>{ try{ return localStorage.getItem('pos_autodl')==='1'; }catch(e){ return false; } };
+$('dlPng').addEventListener('click',()=>dlFactura(ST.fac,ST.tipo,'png'));
+$('dlPdf').addEventListener('click',()=>dlFactura(ST.fac,ST.tipo,'pdf'));
+$('dlShare').addEventListener('click',()=>dlCompartir(ST.fac,ST.tipo));
+$('dlShare').classList.toggle('hide',!(navigator.canShare&&navigator.share));
+$('autoDl').checked=dlAuto(); $('autoDl').addEventListener('change',e=>{ try{ localStorage.setItem('pos_autodl',e.target.checked?'1':'0'); }catch(x){} });
+
 $('facNueva').addEventListener('click',()=>{ closeOv('ovFac'); try{ $('q').focus(); }catch(e){} });
 
 /* ---------- arranque ---------- */

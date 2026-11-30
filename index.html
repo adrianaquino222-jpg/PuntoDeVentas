@@ -158,9 +158,10 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
         <div class="field"><label for="doc">Documento / RNC</label><input id="doc" maxlength="30" autocomplete="off"></div>
         <div class="field"><label for="met">Forma de pago</label><select id="met"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>QR</option></select></div>
         <div class="field"><label for="desc">Descuento</label><input id="desc" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div class="field"><label for="env">🚚 Envío</label><input id="env" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div class="field" id="recRow"><label for="rec">Dinero recibido</label><input id="rec" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
       </div>
-      <div class="sum"><div><span>Subtotal</span><b id="sub">—</b></div><div class="total"><span>TOTAL</span><b id="tot">—</b></div><div><span>Cambio</span><b id="cam">—</b></div></div>
+      <div class="sum"><div><span>Subtotal</span><b id="sub">—</b></div><div id="envRow" class="hide"><span>🚚 Envío</span><b id="envT">—</b></div><div class="total"><span>TOTAL</span><b id="tot">—</b></div><div><span>Cambio</span><b id="cam">—</b></div></div>
       <button class="btn btn-primary" id="btnCobrar" type="button" style="width:100%;padding:14px;font-size:1.02rem" disabled>Cobrar y facturar</button>
       <button class="btn" id="btnVaciar" type="button" style="width:100%;margin-top:8px">Vaciar venta</button>
       <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer"><input type="checkbox" id="autoDl"> Descargar la factura automáticamente al cobrar</label>
@@ -297,7 +298,8 @@ function render(){
 function totales(){
   const sub=ST.pedido?ST.pedido.subtotal:ST.cart.reduce((a,l)=>a+(PM[l.id]?PM[l.id].precio*l.q:0),0);
   const desc=ST.pedido?ST.pedido.descuento:Math.min(sub,Math.max(0,num($('desc').value)));
-  return {sub:sub,desc:desc,total:Math.round((sub-desc)*100)/100};
+  const env=Math.max(0,num($('env').value));
+  return {sub:sub,desc:desc,env:env,total:Math.round((sub-desc+env)*100)/100};
 }
 function renderCart(){
   const codes=ST.data.codigos||{};
@@ -305,7 +307,7 @@ function renderCart(){
   $('lines').innerHTML=ls.length?ls.map(l=>'<div class="line"><div><b>'+esc(l.n)+'</b><small>'+(codes[l.id]?'Cód. '+esc(codes[l.id])+' · ':'')+money(l.pr)+' c/u</small></div>'+
     (ST.pedido?'<div class="q"><b>× '+l.q+'</b></div>':'<div class="q"><button type="button" class="pq" data-menos="'+esc(l.id)+'" aria-label="Menos">−</button><b>'+l.q+'</b><button type="button" class="pq" data-mas="'+esc(l.id)+'" aria-label="Más"'+(l.q>=l.max?' disabled':'')+'>+</button></div>')+
     '<div class="s"><b>'+money(l.pr*l.q)+'</b>'+(ST.pedido?'':'<button type="button" class="pq x" data-quitar="'+esc(l.id)+'" aria-label="Quitar">✕</button>')+'</div></div>').join(''):'<div class="empty" style="padding:18px 8px">Todavía no hay productos en la venta.</div>';
-  const T=totales(); $('sub').textContent=money(T.sub); $('tot').textContent=money(T.total);
+  const T=totales(); $('sub').textContent=money(T.sub); $('tot').textContent=money(T.total); $('envRow').classList.toggle('hide',!(T.env>0)); $('envT').textContent=money(T.env);
   $('desc').disabled=!!ST.pedido; if(ST.pedido) $('desc').value=T.desc||'';
   $('btnQuitarPed').classList.toggle('hide',!ST.pedido);
   const efe=$('met').value==='Efectivo'; $('recRow').classList.toggle('hide',!efe);
@@ -332,8 +334,8 @@ $('lines').addEventListener('click',e=>{
   if(n){ const l=ST.cart.find(y=>y.id===n.dataset.menos); if(l){ l.q--; if(l.q<=0) ST.cart=ST.cart.filter(y=>y!==l); render(); } }
   if(x){ ST.cart=ST.cart.filter(y=>y.id!==x.dataset.quitar); render(); }
 });
-['desc','rec'].forEach(i=>$(i).addEventListener('input',renderCart)); $('met').addEventListener('change',renderCart);
-function limpiar(){ ST.cart=[]; ST.pedido=null; ['cli','tel','doc','desc','rec'].forEach(i=>$(i).value=''); $('met').value='Efectivo'; render(); }
+['desc','rec','env'].forEach(i=>$(i).addEventListener('input',renderCart)); $('met').addEventListener('change',renderCart);
+function limpiar(){ ST.cart=[]; ST.pedido=null; ['cli','tel','doc','desc','rec','env'].forEach(i=>$(i).value=''); $('met').value='Efectivo'; render(); }
 $('btnVaciar').addEventListener('click',async()=>{ if((ST.cart.length||ST.pedido)&&!await confirmar('¿Borrar todo lo que hay en la venta actual?',{titulo:'Vaciar venta',ok:'Sí, vaciar',peligro:true})) return; limpiar(); });
 $('btnQuitarPed').addEventListener('click',limpiar);
 
@@ -343,7 +345,7 @@ $('btnCobrar').addEventListener('click',async()=>{
   if(met==='Efectivo'&&rec>0&&rec<T.total) return toast('El dinero recibido no alcanza para el total',true);
   const b=$('btnCobrar'); b.disabled=true; const txt=b.textContent; b.textContent='Registrando…';
   try{
-    const r=await api('registrarVentaPOS',ST.token,{tienda:ST.tienda,items:ST.cart.map(l=>({id:l.id,q:l.q})),cliente:$('cli').value,telefono:$('tel').value,documento:$('doc').value,metodo:met,descuento:num($('desc').value),recibido:rec,pedido:ST.pedido?ST.pedido.numero:''});
+    const r=await api('registrarVentaPOS',ST.token,{tienda:ST.tienda,items:ST.cart.map(l=>({id:l.id,q:l.q})),cliente:$('cli').value,telefono:$('tel').value,documento:$('doc').value,metodo:met,descuento:num($('desc').value),envio:num($('env').value),recibido:rec,pedido:ST.pedido?ST.pedido.numero:''});
     const f=r.factura;
     if(!ST.pedido) f.items.forEach(i=>{ if(PM[i.id]) PM[i.id].stock=Math.max(0,PM[i.id].stock-i.q); });
     toast('Venta '+f.numero+' registrada ✔'); limpiar(); pedidosN(); verFactura(f); if(dlAuto()) dlFactura(f,ST.tipo,'png');
@@ -355,10 +357,10 @@ $('btnCobrar').addEventListener('click',async()=>{
 async function pedidosN(){ try{ const r=await api('getPedidosParaPOS',ST.token,ST.tienda); ST.ped=r.pedidos||[]; }catch(e){ ST.ped=[]; } $('nPed').textContent=ST.ped.length; $('nPed').classList.toggle('hide',!ST.ped.length); }
 $('btnPed').addEventListener('click',async()=>{
   openOv('ovPed'); $('pedBody').innerHTML='<div class="empty">Cargando…</div>'; await pedidosN();
-  $('pedBody').innerHTML=ST.ped.length?ST.ped.map(p=>'<div class="row"><div><b>'+esc(p.numero)+' · '+esc(p.cliente)+'</b><small>'+new Date(p.fecha).toLocaleString('es')+(p.telefono?' · 📞 '+esc(p.telefono):'')+' · '+esc(p.estado)+' · '+esc(p.metodo)+'</small><small>'+p.lineas.map(l=>l.q+'× '+esc(l.n)).join(', ')+'</small></div><div><b>'+money(p.total)+'</b></div><div><button class="btn btn-primary" type="button" data-pas="'+esc(p.numero)+'">🧾 Pasar al punto de venta</button></div></div>').join(''):'<div class="empty">No hay pedidos de la página pendientes de facturar 🎉</div>';
+  $('pedBody').innerHTML=ST.ped.length?ST.ped.map(p=>'<div class="row"><div><b>'+esc(p.numero)+' · '+esc(p.cliente)+'</b><small>'+new Date(p.fecha).toLocaleString('es')+(p.telefono?' · 📞 '+esc(p.telefono):'')+' · '+esc(p.estado)+' · '+esc(p.metodo)+'</small><small>'+p.lineas.map(l=>l.q+'× '+esc(l.n)).join(', ')+'</small></div><div><b>'+money(p.total+(p.envio>0?p.envio:0))+'</b>'+(p.envio>0?'<small>incluye envío '+money(p.envio)+'</small>':'')+'</div><div><button class="btn btn-primary" type="button" data-pas="'+esc(p.numero)+'">🧾 Pasar al punto de venta</button></div></div>').join(''):'<div class="empty">No hay pedidos de la página pendientes de facturar 🎉</div>';
 });
 $('pedBody').addEventListener('click',e=>{ const b=e.target.closest('[data-pas]'); if(!b) return; const p=ST.ped.find(x=>x.numero===b.dataset.pas); if(!p) return;
-  ST.cart=[]; ST.pedido=p; $('cli').value=p.cliente||''; $('tel').value=p.telefono||''; $('doc').value=''; closeOv('ovPed'); render(); toast('Pedido '+p.numero+' cargado: revisa y cobra ✔'); });
+  ST.cart=[]; ST.pedido=p; $('cli').value=p.cliente||''; $('tel').value=p.telefono||''; $('doc').value=''; $('env').value=p.envio>0?p.envio:''; closeOv('ovPed'); render(); toast('Pedido '+p.numero+' cargado: revisa y cobra ✔'); });
 
 /* ---------- facturas guardadas ---------- */
 $('btnVen').addEventListener('click',async()=>{
@@ -387,7 +389,7 @@ function ticket(f){
   '<hr><div class="c"><b>FACTURA '+esc(f.numero)+'</b>'+(an?'<br><b>*** ANULADA ***</b>':'')+'</div><table><tr><td>Fecha: '+x.f+'</td><td class="r">Hora: '+x.h+'</td></tr></table>'+
   (f.cajero?'<div>Atendió: '+esc(f.cajero)+'</div>':'')+'<div>Cliente: '+esc(f.cliente||'Mostrador')+'</div>'+(f.telefono?'<div>Tel. cliente: '+esc(f.telefono)+'</div>':'')+(f.documento?'<div>Documento: '+esc(f.documento)+'</div>':'')+(f.pedido?'<div>Pedido web: '+esc(f.pedido)+'</div>':'')+
   '<hr><table>'+f.items.map(i=>'<tr><td colspan="2">'+esc(i.nombre)+(i.codigo?' <small>['+esc(i.codigo)+']</small>':'')+'</td></tr><tr><td>&nbsp;&nbsp;'+i.q+' x '+fm(f,i.p)+'</td><td class="r">'+fm(f,i.sub)+'</td></tr>').join('')+'</table><hr>'+
-  '<table><tr><td>Subtotal</td><td class="r">'+fm(f,f.subtotal)+'</td></tr>'+(f.descuento>0?'<tr><td>Descuento</td><td class="r">-'+fm(f,f.descuento)+'</td></tr>':'')+'<tr class="tot"><td>TOTAL</td><td class="r">'+fm(f,f.total)+'</td></tr><tr><td>Pago: '+esc(f.metodo)+'</td><td></td></tr>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<tr><td>Recibido</td><td class="r">'+fm(f,f.recibido)+'</td></tr><tr><td>Cambio</td><td class="r">'+fm(f,f.cambio)+'</td></tr>':'')+'</table>'+
+  '<table><tr><td>Subtotal</td><td class="r">'+fm(f,f.subtotal)+'</td></tr>'+(f.descuento>0?'<tr><td>Descuento</td><td class="r">-'+fm(f,f.descuento)+'</td></tr>':'')+(f.envio>0?'<tr><td>Envío</td><td class="r">'+fm(f,f.envio)+'</td></tr>':'')+'<tr class="tot"><td>TOTAL</td><td class="r">'+fm(f,f.total)+'</td></tr><tr><td>Pago: '+esc(f.metodo)+'</td><td></td></tr>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<tr><td>Recibido</td><td class="r">'+fm(f,f.recibido)+'</td></tr><tr><td>Cambio</td><td class="r">'+fm(f,f.cambio)+'</td></tr>':'')+'</table>'+
   '<hr><div class="c">'+f.items.reduce((a,i)=>a+i.q,0)+' artículo(s)</div><div class="c">'+esc(L.pie||'¡Gracias por su compra!')+'</div></div>';
 }
 function normal(f){
@@ -395,7 +397,7 @@ function normal(f){
   return '<div class="rc-a"><div class="hd"><div><h1>'+esc(L.nombre||'')+'</h1>'+(L.direccion?'<div>'+esc(L.direccion)+'</div>':'')+(L.telefono?'<div>Teléfono: '+esc(L.telefono)+'</div>':'')+(L.rnc?'<div>RNC/NIT: '+esc(L.rnc)+'</div>':'')+'</div><div class="nf"><b>FACTURA</b>N° '+esc(f.numero)+'<br>Fecha: '+x.f+'<br>Hora: '+x.h+(an?'<br><b style="color:#b91c1c">ANULADA</b>':'')+'</div></div>'+
   '<div class="cl"><div><b>Cliente:</b> '+esc(f.cliente||'Mostrador')+'</div><div><b>Teléfono:</b> '+esc(f.telefono||'—')+'</div><div><b>Documento:</b> '+esc(f.documento||'—')+'</div><div><b>Forma de pago:</b> '+esc(f.metodo)+'</div>'+(f.pedido?'<div><b>Pedido web:</b> '+esc(f.pedido)+'</div>':'')+(f.cajero?'<div><b>Atendió:</b> '+esc(f.cajero)+'</div>':'')+'</div>'+
   '<table><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Importe</th></tr></thead><tbody>'+f.items.map(i=>'<tr><td>'+esc(i.codigo||i.sku||'—')+'</td><td>'+esc(i.nombre)+(i.color?' · '+esc(i.color):'')+'</td><td class="r">'+i.q+'</td><td class="r">'+fm(f,i.p)+'</td><td class="r">'+fm(f,i.sub)+'</td></tr>').join('')+'</tbody></table>'+
-  '<div class="tt"><div><span>Subtotal</span><span>'+fm(f,f.subtotal)+'</span></div>'+(f.descuento>0?'<div><span>Descuento</span><span>-'+fm(f,f.descuento)+'</span></div>':'')+'<div class="g"><span>TOTAL</span><span>'+fm(f,f.total)+'</span></div>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<div><span>Recibido</span><span>'+fm(f,f.recibido)+'</span></div><div><span>Cambio</span><span>'+fm(f,f.cambio)+'</span></div>':'')+'</div>'+
+  '<div class="tt"><div><span>Subtotal</span><span>'+fm(f,f.subtotal)+'</span></div>'+(f.descuento>0?'<div><span>Descuento</span><span>-'+fm(f,f.descuento)+'</span></div>':'')+(f.envio>0?'<div><span>Envío</span><span>'+fm(f,f.envio)+'</span></div>':'')+'<div class="g"><span>TOTAL</span><span>'+fm(f,f.total)+'</span></div>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<div><span>Recibido</span><span>'+fm(f,f.recibido)+'</span></div><div><span>Cambio</span><span>'+fm(f,f.cambio)+'</span></div>':'')+'</div>'+
   '<div class="ft"><div>Firma del cliente</div><div>Firma autorizada</div></div><div class="pie">'+esc(L.pie||'¡Gracias por su compra!')+'</div></div>';
 }
 function doc(f,t,prev){
@@ -454,6 +456,7 @@ function dlCanvas(f,tipo){
       R(pad,y+2,W-pad*2,2,'#ddd'); y+=26;
       T('Subtotal',W-pad-200,y,'500 17px '+F,'#444','right'); T(fm(f.subtotal),W-pad-12,y,'500 17px '+F,'#444','right'); y+=26;
       if(f.descuento>0){ T('Descuento',W-pad-200,y,'500 16px '+F,'#15803d','right'); T('-'+fm(f.descuento),W-pad-12,y,'600 16px '+F,'#15803d','right'); y+=26; }
+      if(f.envio>0){ T('Envío',W-pad-200,y,'500 16px '+F,'#444','right'); T(fm(f.envio),W-pad-12,y,'600 16px '+F,'#444','right'); y+=26; }
       y+=14; R(W-pad-340,y-34,340,56,acc); T('TOTAL',W-pad-324,y+2,'700 20px '+F,'#fff'); T(fm(f.total),W-pad-12,y+4,'800 28px '+F,'#fff','right'); y+=56;
       if(f.metodo==='Efectivo'&&f.recibido>f.total){ T('Recibido',W-pad-200,y,'500 17px '+F,'#444','right'); T(fm(f.recibido),W-pad-12,y,'500 17px '+F,'#444','right'); y+=26; T('Cambio',W-pad-200,y,'700 17px '+F,'#111','right'); T(fm(f.cambio),W-pad-12,y,'700 17px '+F,'#111','right'); y+=26; }
       y+=22; T(pie,W/2,y,'600 17px '+F,'#555','center'); y+=24;
@@ -470,7 +473,7 @@ function dlCanvas(f,tipo){
       y+=4; dash();
       f.items.forEach(it=>{ wrap(it.nombre+(it.codigo?' ['+it.codigo+']':''),'600 20px '+F,mw).forEach(l=>{ T(l,pad,y,'600 20px '+F,'#000'); y+=25; }); row('   '+it.q+' x '+fm(it.p),fm(it.sub)); });
       dash();
-      row('Subtotal',fm(f.subtotal)); if(f.descuento>0) row('Descuento','-'+fm(f.descuento));
+      row('Subtotal',fm(f.subtotal)); if(f.descuento>0) row('Descuento','-'+fm(f.descuento)); if(f.envio>0) row('Envío',fm(f.envio));
       y+=4; row('TOTAL',fm(f.total),'700 28px '+F); y+=4; row('Pago: '+f.metodo,'');
       if(f.metodo==='Efectivo'&&f.recibido>f.total){ row('Recibido',fm(f.recibido)); row('Cambio',fm(f.cambio)); }
       dash();

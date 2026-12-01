@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Punto de venta">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="config.js"></script>
+<script>document.write('<script src="config.js?v='+Date.now()+'"><\/script>');</script>
 <style>
 :root{--bg:#0b0b0f;--bg2:#121218;--card:#17171f;--card2:#1e1e28;--line:#2a2a37;--text:#f2f2f6;--muted:#9a9aab;--accent:#e11d48;--bad:#f87171;--ok:#22c55e;--radius:16px}
 @media(prefers-color-scheme:light){:root{--bg:#f4f1ee;--bg2:#fff;--card:#fff;--card2:#f3eee9;--line:#e4dcd4;--text:#1b1b22;--muted:#6b6b7a;--bad:#dc2626}}
@@ -127,6 +127,12 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
       <button class="btn btn-primary" id="tfGo" type="submit">Verificar</button>
       <button class="btn" id="tfBack" type="button">Volver</button>
     </form>
+    <details id="cfgBox" style="margin-top:16px">
+      <summary class="hint" style="cursor:pointer">🔧 Enlace de conexión</summary>
+      <div class="field" style="margin-top:8px"><label for="cfgUrl">URL de tu aplicación web de Apps Script (termina en /exec)</label><input id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary" id="cfgGuardar" type="button">Guardar</button><button class="btn" id="cfgProbar" type="button">Probar conexión</button></div>
+      <div class="hint" id="cfgEstado" style="margin-top:8px;word-break:break-word"></div>
+    </details>
   </div>
 </section>
 
@@ -206,10 +212,43 @@ document.addEventListener('click',e=>{ const c=e.target.closest('[data-close]');
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.ov.open').forEach(o=>{ if(o.id!=='ovCf') o.classList.remove('open'); }); });
 
 /* ---------- conexión con tu Apps Script ---------- */
+function apiUrl(){ let u=''; try{ u=localStorage.getItem('pos_api')||''; }catch(e){} if(!u) u=CFG.API_URL||''; return String(u).trim().replace(/^["'“”‘’\s]+|["'“”‘’,;\s]+$/g,''); }
+function urlProblema(u){
+  if(!window.POS_CONFIG&&!u) return 'No se pudo leer config.js. Revisa que esté subido a GitHub y que no tenga errores (comillas y comas). También puedes pegar el enlace en «Enlace de conexión».';
+  if(!u||/PEGA_AQUI/.test(u)) return 'Falta pegar el enlace de tu aplicación web. Pégalo en «Enlace de conexión» o en config.js.';
+  if(!/^https:\/\//i.test(u)) return 'El enlace debe empezar con https://';
+  if(!/\/macros\/s\//.test(u)) return 'Ese enlace no parece de Apps Script. Debe verse como https://script.google.com/macros/s/…/exec';
+  if(/\/dev(\?|$)/.test(u)) return 'Pegaste el enlace de prueba (/dev). Copia el de la implementación, que termina en /exec.';
+  if(!/\/exec(\?|$)/.test(u)) return 'El enlace debe terminar en /exec (cópialo en Apps Script → Implementar → Administrar implementaciones).';
+  return '';
+}
+function cfgMostrar(){
+  const u=apiUrl(), prob=urlProblema(u), el=$('cfgEstado'), box=$('cfgBox');
+  $('cfgUrl').value=u&&!/PEGA_AQUI/.test(u)?u:'';
+  if(prob){ el.textContent='⚠ '+prob; el.style.color='var(--bad)'; box.open=true; }
+  else { el.textContent='Enlace configurado: …'+u.slice(-18); el.style.color=''; }
+  return prob;
+}
+$('cfgGuardar').addEventListener('click',()=>{
+  const v=$('cfgUrl').value.trim().replace(/^["'“”‘’\s]+|["'“”‘’,;\s]+$/g,'');
+  try{ if(v) localStorage.setItem('pos_api',v); else localStorage.removeItem('pos_api'); }catch(e){}
+  const prob=cfgMostrar(); if(!prob) toast('Enlace guardado ✔');
+});
+$('cfgProbar').addEventListener('click',async()=>{
+  const u=apiUrl(), el=$('cfgEstado'), prob=urlProblema(u); if(prob){ cfgMostrar(); return; }
+  el.style.color=''; el.textContent='Probando…';
+  try{
+    const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'verificarSesionPOS',args:['prueba']}),redirect:'follow'});
+    const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch(e){}
+    if(j&&typeof j.ok==='boolean'){ el.style.color='var(--ok)'; el.textContent=j.error&&/no permitida/i.test(j.error)?'⚠ Conecta, pero falta actualizar ApiPOS.gs (función no permitida). Pega ApiPOS.gs completo y crea una Nueva versión.':'✔ Conectado con tu hoja de Google. Ya puedes iniciar sesión.'; }
+    else { el.style.color='var(--bad)'; el.textContent='⚠ Respondió, pero no es el punto de venta. Crea una «Nueva versión» de la implementación (con ApiPOS.gs pegado) y confirma que el acceso sea «Cualquier persona».'; }
+  }catch(e){ el.style.color='var(--bad)'; el.textContent='⚠ No se pudo conectar. En la implementación de Apps Script, «Quién tiene acceso» debe ser «Cualquier persona»; revisa también tu internet y que el enlace termine en /exec.'; }
+});
 async function api(fn,...args){
-  if(!CFG.API_URL||/PEGA_AQUI/.test(CFG.API_URL)) throw new Error('Falta configurar config.js: pega la URL de tu aplicación web en API_URL');
+  const API=apiUrl(), prob=urlProblema(API);
+  if(prob){ cfgMostrar(); throw new Error(prob); }
   let r;
-  try{ r=await fetch(CFG.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),redirect:'follow'}); }
+  try{ r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),redirect:'follow'}); }
   catch(e){ throw new Error('No se pudo conectar con tu hoja de Google. Revisa tu internet y que la aplicación web esté publicada para "Cualquier persona".'); }
   let j; try{ j=await r.json(); }catch(e){ throw new Error('El servidor no respondió como se esperaba. Revisa la URL de config.js y vuelve a implementar el script.'); }
   if(!j.ok){ const m=String(j.error||'Error').replace(/^Error:\s*/,'');
@@ -528,8 +567,8 @@ $('facNueva').addEventListener('click',()=>{ closeOv('ovFac'); try{ $('q').focus
 
 /* ---------- arranque ---------- */
 (async function(){
-  if(ST.token){ try{ await api('verificarSesionPOS',ST.token); await cargar(); return; }catch(e){ salirLocal(); if(!/sesión terminó/i.test(e.message)) $('lgErr').textContent=e.message; return; } }
-  mostrar('login');
+  if(ST.token){ try{ await api('verificarSesionPOS',ST.token); await cargar(); return; }catch(e){ salirLocal(); cfgMostrar(); if(!/sesión terminó/i.test(e.message)) $('lgErr').textContent=e.message; return; } }
+  mostrar('login'); cfgMostrar();
 })();
 })();
 /* instalación como app */

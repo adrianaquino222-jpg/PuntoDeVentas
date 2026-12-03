@@ -22,6 +22,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
 button,input,select{font:inherit;color:inherit}
 .hide{display:none!important}
+[hidden]{display:none!important}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;transition:.15s}
 .btn:hover:not(:disabled){border-color:var(--accent)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -164,6 +165,8 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
         <div class="field"><label for="met">Forma de pago</label><select id="met"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>QR</option></select></div>
         <div class="field"><label for="desc">Descuento</label><input id="desc" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div class="field"><label for="env">🚚 Envío</label><input id="env" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div class="field" id="dirRow" style="grid-column:1/-1" hidden><label for="dir">📍 Dirección de entrega (para el repartidor)</label><input id="dir" maxlength="160" autocomplete="off" placeholder="Calle, número, sector y una referencia"></div>
+<div class="field" id="ubiRow" style="grid-column:1/-1" hidden><label for="ubi">Ubicación exacta (opcional): pega el enlace de Google Maps o las coordenadas</label><input id="ubi" maxlength="300" autocomplete="off" placeholder="Ej: 18.4861, -69.9312"></div>
         <div class="field" id="recRow"><label for="rec">Dinero recibido</label><input id="rec" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
       </div>
       <div class="sum"><div><span>Subtotal</span><b id="sub">—</b></div><div id="envRow" class="hide"><span>🚚 Envío</span><b id="envT">—</b></div><div class="total"><span>TOTAL</span><b id="tot">—</b></div><div><span>Cambio</span><b id="cam">—</b></div></div>
@@ -346,6 +349,7 @@ function renderCart(){
     (ST.pedido?'<div class="q"><b>× '+l.q+'</b></div>':'<div class="q"><button type="button" class="pq" data-menos="'+esc(l.id)+'" aria-label="Menos">−</button><b>'+l.q+'</b><button type="button" class="pq" data-mas="'+esc(l.id)+'" aria-label="Más"'+(l.q>=l.max?' disabled':'')+'>+</button></div>')+
     '<div class="s"><b>'+money(l.pr*l.q)+'</b>'+(ST.pedido?'':'<button type="button" class="pq x" data-quitar="'+esc(l.id)+'" aria-label="Quitar">✕</button>')+'</div></div>').join(''):'<div class="empty" style="padding:18px 8px">Todavía no hay productos en la venta.</div>';
   const T=totales(); $('sub').textContent=money(T.sub); $('tot').textContent=money(T.total); $('envRow').classList.toggle('hide',!(T.env>0)); $('envT').textContent=money(T.env);
+  $('dirRow').hidden=!(T.env>0); $('ubiRow').hidden=!(T.env>0)||!!ST.pedido; $('dir').disabled=!!ST.pedido;
   $('desc').disabled=!!ST.pedido; if(ST.pedido) $('desc').value=T.desc||'';
   $('btnQuitarPed').classList.toggle('hide',!ST.pedido);
   const efe=$('met').value==='Efectivo'; $('recRow').classList.toggle('hide',!efe);
@@ -373,7 +377,7 @@ $('lines').addEventListener('click',e=>{
   if(x){ ST.cart=ST.cart.filter(y=>y.id!==x.dataset.quitar); render(); }
 });
 ['desc','rec','env'].forEach(i=>$(i).addEventListener('input',renderCart)); $('met').addEventListener('change',renderCart);
-function limpiar(){ ST.cart=[]; ST.pedido=null; ['cli','tel','doc','desc','rec','env'].forEach(i=>$(i).value=''); $('met').value='Efectivo'; render(); }
+function limpiar(){ ST.cart=[]; ST.pedido=null; ['cli','tel','doc','desc','rec','env','dir','ubi'].forEach(i=>$(i).value=''); $('met').value='Efectivo'; render(); }
 $('btnVaciar').addEventListener('click',async()=>{ if((ST.cart.length||ST.pedido)&&!await confirmar('¿Borrar todo lo que hay en la venta actual?',{titulo:'Vaciar venta',ok:'Sí, vaciar',peligro:true})) return; limpiar(); });
 $('btnQuitarPed').addEventListener('click',limpiar);
 
@@ -381,12 +385,13 @@ $('btnQuitarPed').addEventListener('click',limpiar);
 $('btnCobrar').addEventListener('click',async()=>{
   if(!(ST.pedido||ST.cart.length)) return; const T=totales(), met=$('met').value, rec=num($('rec').value);
   if(met==='Efectivo'&&rec>0&&rec<T.total) return toast('El dinero recibido no alcanza para el total',true);
+  if(T.env>0&&!ST.pedido&&!$('dir').value.trim()){ try{ $('dir').focus(); }catch(e){} return toast('Escribe la dirección de entrega para el envío',true); }
   const b=$('btnCobrar'); b.disabled=true; const txt=b.textContent; b.textContent='Registrando…';
   try{
-    const r=await api('registrarVentaPOS',ST.token,{tienda:ST.tienda,items:ST.cart.map(l=>({id:l.id,q:l.q})),cliente:$('cli').value,telefono:$('tel').value,documento:$('doc').value,metodo:met,descuento:num($('desc').value),envio:num($('env').value),recibido:rec,pedido:ST.pedido?ST.pedido.numero:''});
+    const r=await api('registrarVentaPOS',ST.token,{tienda:ST.tienda,items:ST.cart.map(l=>({id:l.id,q:l.q})),cliente:$('cli').value,telefono:$('tel').value,documento:$('doc').value,metodo:met,descuento:num($('desc').value),envio:num($('env').value),direccion:$('dir').value,ubicacion:$('ubi').value,recibido:rec,pedido:ST.pedido?ST.pedido.numero:''});
     const f=r.factura;
     if(!ST.pedido) f.items.forEach(i=>{ if(PM[i.id]) PM[i.id].stock=Math.max(0,PM[i.id].stock-i.q); });
-    toast('Venta '+f.numero+' registrada ✔'); limpiar(); pedidosN(); verFactura(f); if(dlAuto()) dlFactura(f,ST.tipo,'png');
+    toast('Venta '+f.numero+' registrada ✔'+(f.entrega&&f.ventaRef&&!f.pedido?' · pedido '+f.ventaRef+' listo en Estadísticas para el repartidor':'')); if(r.aviso) setTimeout(()=>toast(r.aviso,true),3200); limpiar(); pedidosN(); verFactura(f); if(dlAuto()) dlFactura(f,ST.tipo,'png');
   }catch(err){ toast(err.message,true); }
   b.textContent=txt; renderCart();
 });
@@ -395,10 +400,10 @@ $('btnCobrar').addEventListener('click',async()=>{
 async function pedidosN(){ try{ const r=await api('getPedidosParaPOS',ST.token,ST.tienda); ST.ped=r.pedidos||[]; }catch(e){ ST.ped=[]; } $('nPed').textContent=ST.ped.length; $('nPed').classList.toggle('hide',!ST.ped.length); }
 $('btnPed').addEventListener('click',async()=>{
   openOv('ovPed'); $('pedBody').innerHTML='<div class="empty">Cargando…</div>'; await pedidosN();
-  $('pedBody').innerHTML=ST.ped.length?ST.ped.map(p=>'<div class="row"><div><b>'+esc(p.numero)+' · '+esc(p.cliente)+'</b><small>'+new Date(p.fecha).toLocaleString('es')+(p.telefono?' · 📞 '+esc(p.telefono):'')+' · '+esc(p.estado)+' · '+esc(p.metodo)+'</small><small>'+p.lineas.map(l=>l.q+'× '+esc(l.n)).join(', ')+'</small></div><div><b>'+money(p.total+(p.envio>0?p.envio:0))+'</b>'+(p.envio>0?'<small>incluye envío '+money(p.envio)+'</small>':'')+'</div><div><button class="btn btn-primary" type="button" data-pas="'+esc(p.numero)+'">🧾 Pasar al punto de venta</button></div></div>').join(''):'<div class="empty">No hay pedidos de la página pendientes de facturar 🎉</div>';
+  $('pedBody').innerHTML=ST.ped.length?ST.ped.map(p=>'<div class="row"><div><b>'+esc(p.numero)+' · '+esc(p.cliente)+'</b><small>'+new Date(p.fecha).toLocaleString('es')+(p.telefono?' · 📞 '+esc(p.telefono):'')+' · '+esc(p.estado)+' · '+esc(p.metodo)+'</small><small>'+p.lineas.map(l=>l.q+'× '+esc(l.n)).join(', ')+'</small>'+(p.direccion?'<small>📍 '+esc(p.direccion)+'</small>':'')+'</div><div><b>'+money(p.total+(p.envio>0?p.envio:0))+'</b>'+(p.envio>0?'<small>incluye envío '+money(p.envio)+'</small>':'')+'</div><div><button class="btn btn-primary" type="button" data-pas="'+esc(p.numero)+'">🧾 Pasar al punto de venta</button></div></div>').join(''):'<div class="empty">No hay pedidos de la página pendientes de facturar 🎉</div>';
 });
 $('pedBody').addEventListener('click',e=>{ const b=e.target.closest('[data-pas]'); if(!b) return; const p=ST.ped.find(x=>x.numero===b.dataset.pas); if(!p) return;
-  ST.cart=[]; ST.pedido=p; $('cli').value=p.cliente||''; $('tel').value=p.telefono||''; $('doc').value=''; $('env').value=p.envio>0?p.envio:''; closeOv('ovPed'); render(); toast('Pedido '+p.numero+' cargado: revisa y cobra ✔'); });
+  ST.cart=[]; ST.pedido=p; $('cli').value=p.cliente||''; $('tel').value=p.telefono||''; $('doc').value=''; $('env').value=p.envio>0?p.envio:''; $('dir').value=p.direccion||''; $('ubi').value=''; closeOv('ovPed'); render(); toast('Pedido '+p.numero+' cargado: revisa y cobra ✔'); });
 
 /* ---------- facturas guardadas ---------- */
 $('btnVen').addEventListener('click',async()=>{
@@ -425,7 +430,7 @@ function ticket(f){
   const L=f.local||{}, x=fh(f.fecha), an=f.estado==='Anulada';
   return '<div class="rc-t"><h1>'+esc(L.nombre||'')+'</h1>'+(L.direccion?'<div class="c">'+esc(L.direccion)+'</div>':'')+(L.telefono?'<div class="c">Tel: '+esc(L.telefono)+'</div>':'')+(L.rnc?'<div class="c">RNC/NIT: '+esc(L.rnc)+'</div>':'')+
   '<hr><div class="c"><b>FACTURA '+esc(f.numero)+'</b>'+(an?'<br><b>*** ANULADA ***</b>':'')+'</div><table><tr><td>Fecha: '+x.f+'</td><td class="r">Hora: '+x.h+'</td></tr></table>'+
-  (f.cajero?'<div>Atendió: '+esc(f.cajero)+'</div>':'')+'<div>Cliente: '+esc(f.cliente||'Mostrador')+'</div>'+(f.telefono?'<div>Tel. cliente: '+esc(f.telefono)+'</div>':'')+(f.documento?'<div>Documento: '+esc(f.documento)+'</div>':'')+(f.pedido?'<div>Pedido web: '+esc(f.pedido)+'</div>':'')+
+  (f.cajero?'<div>Atendió: '+esc(f.cajero)+'</div>':'')+'<div>Cliente: '+esc(f.cliente||'Mostrador')+'</div>'+(f.telefono?'<div>Tel. cliente: '+esc(f.telefono)+'</div>':'')+(f.documento?'<div>Documento: '+esc(f.documento)+'</div>':'')+(f.pedido?'<div>Pedido web: '+esc(f.pedido)+'</div>':'')+(f.direccion?'<div>Entrega: '+esc(f.direccion)+'</div>':'')+
   '<hr><table>'+f.items.map(i=>'<tr><td colspan="2">'+esc(i.nombre)+(i.codigo?' <small>['+esc(i.codigo)+']</small>':'')+'</td></tr><tr><td>&nbsp;&nbsp;'+i.q+' x '+fm(f,i.p)+'</td><td class="r">'+fm(f,i.sub)+'</td></tr>').join('')+'</table><hr>'+
   '<table><tr><td>Subtotal</td><td class="r">'+fm(f,f.subtotal)+'</td></tr>'+(f.descuento>0?'<tr><td>Descuento</td><td class="r">-'+fm(f,f.descuento)+'</td></tr>':'')+(f.envio>0?'<tr><td>Envío</td><td class="r">'+fm(f,f.envio)+'</td></tr>':'')+'<tr class="tot"><td>TOTAL</td><td class="r">'+fm(f,f.total)+'</td></tr><tr><td>Pago: '+esc(f.metodo)+'</td><td></td></tr>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<tr><td>Recibido</td><td class="r">'+fm(f,f.recibido)+'</td></tr><tr><td>Cambio</td><td class="r">'+fm(f,f.cambio)+'</td></tr>':'')+'</table>'+
   '<hr><div class="c">'+f.items.reduce((a,i)=>a+i.q,0)+' artículo(s)</div><div class="c">'+esc(L.pie||'¡Gracias por su compra!')+'</div></div>';
@@ -433,7 +438,7 @@ function ticket(f){
 function normal(f){
   const L=f.local||{}, x=fh(f.fecha), an=f.estado==='Anulada';
   return '<div class="rc-a"><div class="hd"><div><h1>'+esc(L.nombre||'')+'</h1>'+(L.direccion?'<div>'+esc(L.direccion)+'</div>':'')+(L.telefono?'<div>Teléfono: '+esc(L.telefono)+'</div>':'')+(L.rnc?'<div>RNC/NIT: '+esc(L.rnc)+'</div>':'')+'</div><div class="nf"><b>FACTURA</b>N° '+esc(f.numero)+'<br>Fecha: '+x.f+'<br>Hora: '+x.h+(an?'<br><b style="color:#b91c1c">ANULADA</b>':'')+'</div></div>'+
-  '<div class="cl"><div><b>Cliente:</b> '+esc(f.cliente||'Mostrador')+'</div><div><b>Teléfono:</b> '+esc(f.telefono||'—')+'</div><div><b>Documento:</b> '+esc(f.documento||'—')+'</div><div><b>Forma de pago:</b> '+esc(f.metodo)+'</div>'+(f.pedido?'<div><b>Pedido web:</b> '+esc(f.pedido)+'</div>':'')+(f.cajero?'<div><b>Atendió:</b> '+esc(f.cajero)+'</div>':'')+'</div>'+
+  '<div class="cl"><div><b>Cliente:</b> '+esc(f.cliente||'Mostrador')+'</div><div><b>Teléfono:</b> '+esc(f.telefono||'—')+'</div><div><b>Documento:</b> '+esc(f.documento||'—')+'</div><div><b>Forma de pago:</b> '+esc(f.metodo)+'</div>'+(f.pedido?'<div><b>Pedido web:</b> '+esc(f.pedido)+'</div>':'')+(f.direccion?'<div style="grid-column:1/-1"><b>Dirección de entrega:</b> '+esc(f.direccion)+'</div>':'')+(f.cajero?'<div><b>Atendió:</b> '+esc(f.cajero)+'</div>':'')+'</div>'+
   '<table><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Importe</th></tr></thead><tbody>'+f.items.map(i=>'<tr><td>'+esc(i.codigo||i.sku||'—')+'</td><td>'+esc(i.nombre)+(i.color?' · '+esc(i.color):'')+'</td><td class="r">'+i.q+'</td><td class="r">'+fm(f,i.p)+'</td><td class="r">'+fm(f,i.sub)+'</td></tr>').join('')+'</tbody></table>'+
   '<div class="tt"><div><span>Subtotal</span><span>'+fm(f,f.subtotal)+'</span></div>'+(f.descuento>0?'<div><span>Descuento</span><span>-'+fm(f,f.descuento)+'</span></div>':'')+(f.envio>0?'<div><span>Envío</span><span>'+fm(f,f.envio)+'</span></div>':'')+'<div class="g"><span>TOTAL</span><span>'+fm(f,f.total)+'</span></div>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<div><span>Recibido</span><span>'+fm(f,f.recibido)+'</span></div><div><span>Cambio</span><span>'+fm(f,f.cambio)+'</span></div>':'')+'</div>'+
   '<div class="ft"><div>Firma del cliente</div><div>Firma autorizada</div></div><div class="pie">'+esc(L.pie||'¡Gracias por su compra!')+'</div></div>';
@@ -481,7 +486,7 @@ function dlCanvas(f,tipo){
       let yy=134; [L.direccion,L.telefono?'Tel: '+L.telefono:'',L.rnc?'RNC/NIT: '+L.rnc:''].filter(Boolean).forEach(l=>{ wrap(l,'500 15px '+F,W-pad*2-260).forEach(w=>{ T(w,pad,yy,'500 15px '+F,'#555'); yy+=20; }); });
       T(f.numero,W-pad,70,'800 30px '+F,acc,'right'); T(fecha+' '+hora,W-pad,100,'500 16px '+F,'#555','right'); if(anul) T('ANULADA',W-pad,134,'800 22px '+F,'#b91c1c','right');
       y=Math.max(yy,150)+22;
-      [['Cliente',f.cliente||'Mostrador'],['Teléfono',f.telefono],['Documento',f.documento],['Pedido web',f.pedido],['Forma de pago',f.metodo],['Atendió',f.cajero]].filter(r=>r[1]).forEach(r=>{
+      [['Cliente',f.cliente||'Mostrador'],['Teléfono',f.telefono],['Documento',f.documento],['Pedido web',f.pedido],['Entrega',f.direccion],['Forma de pago',f.metodo],['Atendió',f.cajero]].filter(r=>r[1]).forEach(r=>{
         T(r[0]+':',pad,y,'700 18px '+F,'#111'); wrap(r[1],'500 18px '+F,W-pad*2-190).forEach(l=>{ T(l,pad+190,y,'500 18px '+F,'#222'); y+=26; }); });
       y+=10; R(pad,y,W-pad*2,40,acc);
       T('Producto',pad+12,y+27,'700 16px '+F,'#fff'); T('Cant.',W-pad-300,y+27,'700 16px '+F,'#fff','right'); T('P. unit.',W-pad-170,y+27,'700 16px '+F,'#fff','right'); T('Subtotal',W-pad-12,y+27,'700 16px '+F,'#fff','right'); y+=40;
@@ -507,7 +512,7 @@ function dlCanvas(f,tipo){
       y+=8; dash();
       T('FACTURA '+f.numero,cx,y,'700 24px '+F,'#000','center'); y+=30; if(anul){ T('*** ANULADA ***',cx,y,'700 22px '+F,'#000','center'); y+=28; }
       row('Fecha: '+fecha,'Hora: '+hora);
-      [['Atendió',f.cajero],['Cliente',f.cliente||'Mostrador'],['Tel. cliente',f.telefono],['Documento',f.documento],['Pedido web',f.pedido]].filter(r=>r[1]).forEach(r=>wrap(r[0]+': '+r[1],'500 20px '+F,mw).forEach(l=>{ T(l,pad,y,'500 20px '+F,'#000'); y+=26; }));
+      [['Atendió',f.cajero],['Cliente',f.cliente||'Mostrador'],['Tel. cliente',f.telefono],['Documento',f.documento],['Pedido web',f.pedido],['Entrega',f.direccion]].filter(r=>r[1]).forEach(r=>wrap(r[0]+': '+r[1],'500 20px '+F,mw).forEach(l=>{ T(l,pad,y,'500 20px '+F,'#000'); y+=26; }));
       y+=4; dash();
       f.items.forEach(it=>{ wrap(it.nombre+(it.codigo?' ['+it.codigo+']':''),'600 20px '+F,mw).forEach(l=>{ T(l,pad,y,'600 20px '+F,'#000'); y+=25; }); row('   '+it.q+' x '+fm(it.p),fm(it.sub)); });
       dash();

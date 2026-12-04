@@ -185,7 +185,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
 <div class="ov" id="ovFac" style="z-index:150"><div class="modal"><button class="xb" data-close aria-label="Cerrar">✕</button><h3>✅ Factura <span id="facNum"></span></h3>
   <div class="bar"><button class="chip" id="tipoT" type="button">Ticket (80 mm)</button><button class="chip" id="tipoA" type="button">Factura normal (carta / A4)</button></div>
   <div id="facPrev"></div>
-  <div class="bar" style="margin-top:12px"><button class="btn btn-primary" id="facPrint" type="button">🖨 Imprimir</button><button class="btn" id="dlPng" type="button">⬇ Imagen (PNG)</button><button class="btn" id="dlPdf" type="button">⬇ PDF</button><button class="btn hide" id="dlShare" type="button">↗ Compartir</button><button class="btn" id="facNueva" type="button">Nueva venta</button></div></div></div>
+  <div class="bar" style="margin-top:12px"><button class="btn btn-primary" id="facPrint" type="button">🖨 Imprimir</button><button class="btn" id="dlPng" type="button">⬇ Imagen (PNG)</button><button class="btn" id="dlPdf" type="button">⬇ PDF</button><button class="btn hide" id="dlShare" type="button">↗ Compartir</button><button class="btn hide" id="facMapa" type="button">🧭 Cómo llegar</button><button class="btn hide" id="facWa" type="button">📲 Enviar al repartidor</button><button class="btn" id="facNueva" type="button">Nueva venta</button></div></div></div>
 <div class="ov" id="ovCf" style="z-index:200"><div class="modal cf"><h3 id="cfT" style="margin:0 0 8px"></h3><p id="cfM"></p><div class="acts"><button class="btn" id="cfNo" type="button">Cancelar</button><button class="btn btn-primary" id="cfOk" type="button">Aceptar</button></div></div></div>
 <div id="toast" role="status"></div>
 
@@ -389,7 +389,7 @@ $('btnCobrar').addEventListener('click',async()=>{
   const b=$('btnCobrar'); b.disabled=true; const txt=b.textContent; b.textContent='Registrando…';
   try{
     const r=await api('registrarVentaPOS',ST.token,{tienda:ST.tienda,items:ST.cart.map(l=>({id:l.id,q:l.q})),cliente:$('cli').value,telefono:$('tel').value,documento:$('doc').value,metodo:met,descuento:num($('desc').value),envio:num($('env').value),direccion:$('dir').value,ubicacion:$('ubi').value,recibido:rec,pedido:ST.pedido?ST.pedido.numero:''});
-    const f=r.factura;
+    const f=r.factura; if(num($('env').value)>0&&!ST.pedido&&typeof f.entrega==='undefined') setTimeout(()=>toast('⚠ La dirección NO se guardó: tu PuntoVenta.gs está desactualizado. Reemplázalo en Apps Script y crea una Nueva versión de la implementación.',true),400);
     if(!ST.pedido) f.items.forEach(i=>{ if(PM[i.id]) PM[i.id].stock=Math.max(0,PM[i.id].stock-i.q); });
     toast('Venta '+f.numero+' registrada ✔'+(f.entrega&&f.ventaRef&&!f.pedido?' · pedido '+f.ventaRef+' listo en Estadísticas para el repartidor':'')); if(r.aviso) setTimeout(()=>toast(r.aviso,true),3200); limpiar(); pedidosN(); verFactura(f); if(dlAuto()) dlFactura(f,ST.tipo,'png');
   }catch(err){ toast(err.message,true); }
@@ -449,7 +449,7 @@ function doc(f,t,prev){
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Factura '+esc(f.numero)+'</title><style>*{box-sizing:border-box}'+css+'</style></head><body>'+(t==='t'?ticket(f):normal(f))+'</body></html>';
 }
 function verFactura(f){
-  ST.fac=f; $('facNum').textContent=f.numero+(f.estado==='Anulada'?' (anulada)':'');
+  ST.fac=f; $('facNum').textContent=f.numero+(f.estado==='Anulada'?' (anulada)':''); $('facMapa').classList.toggle('hide',!f.direccion); $('facWa').classList.toggle('hide',!f.direccion);
   $('tipoT').classList.toggle('on',ST.tipo==='t'); $('tipoA').classList.toggle('on',ST.tipo==='a');
   $('facPrev').innerHTML='<iframe id="facFrame" title="Vista previa"></iframe>'; $('facFrame').srcdoc=doc(f,ST.tipo,true); openOv('ovFac');
 }
@@ -568,6 +568,11 @@ $('dlShare').addEventListener('click',()=>dlCompartir(ST.fac,ST.tipo));
 $('dlShare').classList.toggle('hide',!(navigator.canShare&&navigator.share));
 $('autoDl').checked=dlAuto(); $('autoDl').addEventListener('change',e=>{ try{ localStorage.setItem('pos_autodl',e.target.checked?'1':'0'); }catch(x){} });
 
+function facMapaUrl(f){ const d=f.coords?f.coords.lat+','+f.coords.lng:f.direccion; return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(d)+'&travelmode=driving&dir_action=navigate'; }
+$('facMapa').addEventListener('click',()=>{ const f=ST.fac; if(f&&f.direccion) window.open(facMapaUrl(f),'_blank','noopener'); });
+$('facWa').addEventListener('click',()=>{ const f=ST.fac; if(!f||!f.direccion) return;
+  const t=['🛵 Entrega '+(f.ventaRef||f.pedido||f.numero),'Cliente: '+(f.cliente||'—'),f.telefono?'Teléfono: '+f.telefono:'','Dirección: '+f.direccion,f.envio>0?'Envío: '+fm(f,f.envio):'','🧭 Cómo llegar: '+facMapaUrl(f)].filter(Boolean).join('\n');
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener'); });
 $('facNueva').addEventListener('click',()=>{ closeOv('ovFac'); try{ $('q').focus(); }catch(e){} });
 
 /* ---------- arranque ---------- */

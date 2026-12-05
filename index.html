@@ -162,7 +162,7 @@ header select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);b
         <div class="field"><label for="cli">Cliente (opcional)</label><input id="cli" maxlength="60" autocomplete="off"></div>
         <div class="field"><label for="tel">Teléfono (opcional)</label><input id="tel" type="tel" maxlength="20" autocomplete="off"></div>
         <div class="field"><label for="doc">Documento / RNC</label><input id="doc" maxlength="30" autocomplete="off"></div>
-        <div class="field"><label for="met">Forma de pago</label><select id="met"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>QR</option></select></div>
+        <div class="field"><label for="met">Forma de pago</label><select id="met"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>QR</option><option>Contra entrega</option></select></div>
         <div class="field"><label for="desc">Descuento</label><input id="desc" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div class="field"><label for="env">🚚 Envío</label><input id="env" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div class="field" id="dirRow" style="grid-column:1/-1" hidden><label for="dir">📍 Dirección de entrega (para el repartidor)</label><input id="dir" maxlength="160" autocomplete="off" placeholder="Calle, número, sector y una referencia"></div>
@@ -350,6 +350,7 @@ function renderCart(){
     '<div class="s"><b>'+money(l.pr*l.q)+'</b>'+(ST.pedido?'':'<button type="button" class="pq x" data-quitar="'+esc(l.id)+'" aria-label="Quitar">✕</button>')+'</div></div>').join(''):'<div class="empty" style="padding:18px 8px">Todavía no hay productos en la venta.</div>';
   const T=totales(); $('sub').textContent=money(T.sub); $('tot').textContent=money(T.total); $('envRow').classList.toggle('hide',!(T.env>0)); $('envT').textContent=money(T.env);
   $('dirRow').hidden=!(T.env>0); $('ubiRow').hidden=!(T.env>0)||!!ST.pedido; $('dir').disabled=!!ST.pedido;
+  { const op=[...$('met').options].find(o=>o.value==='Contra entrega'); if(op){ op.disabled=!(T.env>0||ST.pedido); if(op.disabled&&$('met').value==='Contra entrega') $('met').value='Efectivo'; } }
   $('desc').disabled=!!ST.pedido; if(ST.pedido) $('desc').value=T.desc||'';
   $('btnQuitarPed').classList.toggle('hide',!ST.pedido);
   const efe=$('met').value==='Efectivo'; $('recRow').classList.toggle('hide',!efe);
@@ -432,13 +433,13 @@ function ticket(f){
   '<hr><div class="c"><b>FACTURA '+esc(f.numero)+'</b>'+(an?'<br><b>*** ANULADA ***</b>':'')+'</div><table><tr><td>Fecha: '+x.f+'</td><td class="r">Hora: '+x.h+'</td></tr></table>'+
   (f.cajero?'<div>Atendió: '+esc(f.cajero)+'</div>':'')+'<div>Cliente: '+esc(f.cliente||'Mostrador')+'</div>'+(f.telefono?'<div>Tel. cliente: '+esc(f.telefono)+'</div>':'')+(f.documento?'<div>Documento: '+esc(f.documento)+'</div>':'')+(f.pedido?'<div>Pedido web: '+esc(f.pedido)+'</div>':'')+(f.direccion?'<div>Entrega: '+esc(f.direccion)+'</div>':'')+
   '<hr><table>'+f.items.map(i=>'<tr><td colspan="2">'+esc(i.nombre)+(i.codigo?' <small>['+esc(i.codigo)+']</small>':'')+'</td></tr><tr><td>&nbsp;&nbsp;'+i.q+' x '+fm(f,i.p)+'</td><td class="r">'+fm(f,i.sub)+'</td></tr>').join('')+'</table><hr>'+
-  '<table><tr><td>Subtotal</td><td class="r">'+fm(f,f.subtotal)+'</td></tr>'+(f.descuento>0?'<tr><td>Descuento</td><td class="r">-'+fm(f,f.descuento)+'</td></tr>':'')+(f.envio>0?'<tr><td>Envío</td><td class="r">'+fm(f,f.envio)+'</td></tr>':'')+'<tr class="tot"><td>TOTAL</td><td class="r">'+fm(f,f.total)+'</td></tr><tr><td>Pago: '+esc(f.metodo)+'</td><td></td></tr>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<tr><td>Recibido</td><td class="r">'+fm(f,f.recibido)+'</td></tr><tr><td>Cambio</td><td class="r">'+fm(f,f.cambio)+'</td></tr>':'')+'</table>'+
+  '<table><tr><td>Subtotal</td><td class="r">'+fm(f,f.subtotal)+'</td></tr>'+(f.descuento>0?'<tr><td>Descuento</td><td class="r">-'+fm(f,f.descuento)+'</td></tr>':'')+(f.envio>0?'<tr><td>Envío</td><td class="r">'+fm(f,f.envio)+'</td></tr>':'')+'<tr class="tot"><td>TOTAL</td><td class="r">'+fm(f,f.total)+'</td></tr><tr><td>Pago: '+esc(f.metodo)+(f.metodo==='Contra entrega'?' (cobra el repartidor)':'')+'</td><td></td></tr>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<tr><td>Recibido</td><td class="r">'+fm(f,f.recibido)+'</td></tr><tr><td>Cambio</td><td class="r">'+fm(f,f.cambio)+'</td></tr>':'')+'</table>'+
   '<hr><div class="c">'+f.items.reduce((a,i)=>a+i.q,0)+' artículo(s)</div><div class="c">'+esc(L.pie||'¡Gracias por su compra!')+'</div></div>';
 }
 function normal(f){
   const L=f.local||{}, x=fh(f.fecha), an=f.estado==='Anulada';
   return '<div class="rc-a"><div class="hd"><div><h1>'+esc(L.nombre||'')+'</h1>'+(L.direccion?'<div>'+esc(L.direccion)+'</div>':'')+(L.telefono?'<div>Teléfono: '+esc(L.telefono)+'</div>':'')+(L.rnc?'<div>RNC/NIT: '+esc(L.rnc)+'</div>':'')+'</div><div class="nf"><b>FACTURA</b>N° '+esc(f.numero)+'<br>Fecha: '+x.f+'<br>Hora: '+x.h+(an?'<br><b style="color:#b91c1c">ANULADA</b>':'')+'</div></div>'+
-  '<div class="cl"><div><b>Cliente:</b> '+esc(f.cliente||'Mostrador')+'</div><div><b>Teléfono:</b> '+esc(f.telefono||'—')+'</div><div><b>Documento:</b> '+esc(f.documento||'—')+'</div><div><b>Forma de pago:</b> '+esc(f.metodo)+'</div>'+(f.pedido?'<div><b>Pedido web:</b> '+esc(f.pedido)+'</div>':'')+(f.direccion?'<div style="grid-column:1/-1"><b>Dirección de entrega:</b> '+esc(f.direccion)+'</div>':'')+(f.cajero?'<div><b>Atendió:</b> '+esc(f.cajero)+'</div>':'')+'</div>'+
+  '<div class="cl"><div><b>Cliente:</b> '+esc(f.cliente||'Mostrador')+'</div><div><b>Teléfono:</b> '+esc(f.telefono||'—')+'</div><div><b>Documento:</b> '+esc(f.documento||'—')+'</div><div><b>Forma de pago:</b> '+esc(f.metodo)+(f.metodo==='Contra entrega'?' (cobra el repartidor)':'')+'</div>'+(f.pedido?'<div><b>Pedido web:</b> '+esc(f.pedido)+'</div>':'')+(f.direccion?'<div style="grid-column:1/-1"><b>Dirección de entrega:</b> '+esc(f.direccion)+'</div>':'')+(f.cajero?'<div><b>Atendió:</b> '+esc(f.cajero)+'</div>':'')+'</div>'+
   '<table><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Importe</th></tr></thead><tbody>'+f.items.map(i=>'<tr><td>'+esc(i.codigo||i.sku||'—')+'</td><td>'+esc(i.nombre)+(i.color?' · '+esc(i.color):'')+'</td><td class="r">'+i.q+'</td><td class="r">'+fm(f,i.p)+'</td><td class="r">'+fm(f,i.sub)+'</td></tr>').join('')+'</tbody></table>'+
   '<div class="tt"><div><span>Subtotal</span><span>'+fm(f,f.subtotal)+'</span></div>'+(f.descuento>0?'<div><span>Descuento</span><span>-'+fm(f,f.descuento)+'</span></div>':'')+(f.envio>0?'<div><span>Envío</span><span>'+fm(f,f.envio)+'</span></div>':'')+'<div class="g"><span>TOTAL</span><span>'+fm(f,f.total)+'</span></div>'+(f.metodo==='Efectivo'&&f.recibido>f.total?'<div><span>Recibido</span><span>'+fm(f,f.recibido)+'</span></div><div><span>Cambio</span><span>'+fm(f,f.cambio)+'</span></div>':'')+'</div>'+
   '<div class="ft"><div>Firma del cliente</div><div>Firma autorizada</div></div><div class="pie">'+esc(L.pie||'¡Gracias por su compra!')+'</div></div>';
@@ -486,7 +487,7 @@ function dlCanvas(f,tipo){
       let yy=134; [L.direccion,L.telefono?'Tel: '+L.telefono:'',L.rnc?'RNC/NIT: '+L.rnc:''].filter(Boolean).forEach(l=>{ wrap(l,'500 15px '+F,W-pad*2-260).forEach(w=>{ T(w,pad,yy,'500 15px '+F,'#555'); yy+=20; }); });
       T(f.numero,W-pad,70,'800 30px '+F,acc,'right'); T(fecha+' '+hora,W-pad,100,'500 16px '+F,'#555','right'); if(anul) T('ANULADA',W-pad,134,'800 22px '+F,'#b91c1c','right');
       y=Math.max(yy,150)+22;
-      [['Cliente',f.cliente||'Mostrador'],['Teléfono',f.telefono],['Documento',f.documento],['Pedido web',f.pedido],['Entrega',f.direccion],['Forma de pago',f.metodo],['Atendió',f.cajero]].filter(r=>r[1]).forEach(r=>{
+      [['Cliente',f.cliente||'Mostrador'],['Teléfono',f.telefono],['Documento',f.documento],['Pedido web',f.pedido],['Entrega',f.direccion],['Forma de pago',f.metodo+(f.metodo==='Contra entrega'?' (cobra el repartidor)':'')],['Atendió',f.cajero]].filter(r=>r[1]).forEach(r=>{
         T(r[0]+':',pad,y,'700 18px '+F,'#111'); wrap(r[1],'500 18px '+F,W-pad*2-190).forEach(l=>{ T(l,pad+190,y,'500 18px '+F,'#222'); y+=26; }); });
       y+=10; R(pad,y,W-pad*2,40,acc);
       T('Producto',pad+12,y+27,'700 16px '+F,'#fff'); T('Cant.',W-pad-300,y+27,'700 16px '+F,'#fff','right'); T('P. unit.',W-pad-170,y+27,'700 16px '+F,'#fff','right'); T('Subtotal',W-pad-12,y+27,'700 16px '+F,'#fff','right'); y+=40;
@@ -517,7 +518,7 @@ function dlCanvas(f,tipo){
       f.items.forEach(it=>{ wrap(it.nombre+(it.codigo?' ['+it.codigo+']':''),'600 20px '+F,mw).forEach(l=>{ T(l,pad,y,'600 20px '+F,'#000'); y+=25; }); row('   '+it.q+' x '+fm(it.p),fm(it.sub)); });
       dash();
       row('Subtotal',fm(f.subtotal)); if(f.descuento>0) row('Descuento','-'+fm(f.descuento)); if(f.envio>0) row('Envío',fm(f.envio));
-      y+=4; row('TOTAL',fm(f.total),'700 28px '+F); y+=4; row('Pago: '+f.metodo,'');
+      y+=4; row('TOTAL',fm(f.total),'700 28px '+F); y+=4; row('Pago: '+f.metodo+(f.metodo==='Contra entrega'?' (repartidor)':''),'');
       if(f.metodo==='Efectivo'&&f.recibido>f.total){ row('Recibido',fm(f.recibido)); row('Cambio',fm(f.cambio)); }
       dash();
       T(f.items.reduce((a,i)=>a+i.q,0)+' artículo(s)',cx,y,'500 19px '+F,'#000','center'); y+=28;
@@ -571,7 +572,7 @@ $('autoDl').checked=dlAuto(); $('autoDl').addEventListener('change',e=>{ try{ lo
 function facMapaUrl(f){ const d=f.coords?f.coords.lat+','+f.coords.lng:f.direccion; return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(d)+'&travelmode=driving&dir_action=navigate'; }
 $('facMapa').addEventListener('click',()=>{ const f=ST.fac; if(f&&f.direccion) window.open(facMapaUrl(f),'_blank','noopener'); });
 $('facWa').addEventListener('click',()=>{ const f=ST.fac; if(!f||!f.direccion) return;
-  const t=['🛵 Entrega '+(f.ventaRef||f.pedido||f.numero),'Cliente: '+(f.cliente||'—'),f.telefono?'Teléfono: '+f.telefono:'','Dirección: '+f.direccion,f.envio>0?'Envío: '+fm(f,f.envio):'','🧭 Cómo llegar: '+facMapaUrl(f)].filter(Boolean).join('\n');
+  const t=['🛵 Entrega '+(f.ventaRef||f.pedido||f.numero),'Cliente: '+(f.cliente||'—'),f.telefono?'Teléfono: '+f.telefono:'','Dirección: '+f.direccion,f.envio>0?'Envío: '+fm(f,f.envio):'',f.metodo==='Contra entrega'?'💵 Cobrar al entregar: '+fm(f,f.total):'','🧭 Cómo llegar: '+facMapaUrl(f)].filter(Boolean).join('\n');
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener'); });
 $('facNueva').addEventListener('click',()=>{ closeOv('ovFac'); try{ $('q').focus(); }catch(e){} });
 
